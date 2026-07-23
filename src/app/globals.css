@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+/* Kia Corporate Identity — primary Midnight Black + Polar White;
+   Live Red as point color only (≤50% of surface). */
+:root {
+  --kia-midnight: #05141f;
+  --kia-midnight-elevated: #0a1a26;
+  --kia-polar: #ffffff;
+  --kia-live-red: #ea0029;
+  --kia-live-red-deep: #c40022;
+  --kia-dark-gray: #6d6e71;
+  --kia-medium-gray: #939598;
+  --kia-light-gray: #c7c8ca;
+  --kia-city-gray: #9ea1a2;
+  --kia-afternoon: #f3c300;
+  --kia-forest: #5d7d2b;
+  --kia-surface: #f3f4f5;
+  --background: var(--kia-polar);
+  --foreground: var(--kia-midnight);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-kia-midnight: var(--kia-midnight);
+  --color-kia-midnight-elevated: var(--kia-midnight-elevated);
+  --color-kia-polar: var(--kia-polar);
+  --color-kia-live-red: var(--kia-live-red);
+  --color-kia-live-red-deep: var(--kia-live-red-deep);
+  --color-kia-dark-gray: var(--kia-dark-gray);
+  --color-kia-medium-gray: var(--kia-medium-gray);
+  --color-kia-light-gray: var(--kia-light-gray);
+  --color-kia-city-gray: var(--kia-city-gray);
+  --color-kia-afternoon: var(--kia-afternoon);
+  --color-kia-forest: var(--kia-forest);
+  --color-kia-surface: var(--kia-surface);
+  /* Back-compat aliases used during migration */
+  --color-kia-ink: var(--kia-midnight);
+  --color-kia-ink-soft: var(--kia-midnight-elevated);
+  --color-kia-steel: #142430;
+  --color-kia-mist: var(--kia-light-gray);
+  --color-kia-paper: var(--kia-surface);
+  --color-kia-red: var(--kia-live-red);
+  --color-kia-red-deep: var(--kia-live-red-deep);
+  --color-kia-signal: var(--kia-city-gray);
+  --color-kia-lime: var(--kia-afternoon);
+  --font-sans: var(--font-kia-body);
+  --font-display: var(--font-kia-display);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-kia-body), "Helvetica Neue", Arial, sans-serif;
+  font-feature-settings: "ss01" on;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--kia-live-red) 28%, white);
+  color: var(--kia-midnight);
+}
+
+/* Kia CI favors sharper geometry over soft pills */
+.kia-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.kia-btn-primary {
+  background: var(--kia-live-red);
+  color: var(--kia-polar);
+}
+
+.kia-btn-primary:hover {
+  background: var(--kia-live-red-deep);
+}
+
+.kia-btn-ghost-light {
+  border: 1px solid color-mix(in oklab, white 35%, transparent);
+  color: var(--kia-polar);
+}
+
+.kia-btn-ghost-light:hover {
+  border-color: color-mix(in oklab, white 70%, transparent);
+}
+
+.kia-btn-ghost-dark {
+  border: 1px solid var(--kia-light-gray);
+  color: var(--kia-midnight);
+  background: var(--kia-polar);
+}
+
+.kia-btn-ghost-dark:hover {
+  border-color: var(--kia-midnight);
+}
+
+.kia-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rise-bar {
+  0%,
+  100% {
+    transform: scaleX(0.4);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes tool-flash {
+  from {
+    background-color: color-mix(in oklab, var(--kia-live-red) 12%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@keyframes coach-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-rise-delay {
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.animate-rise-delay-2 {
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.hero-scan {
+  transform-origin: left center;
+  animation: rise-bar 2.8s ease-in-out infinite;
+}
+
+.tool-row-enter {
+  animation: tool-flash 1.2s ease-out;
+}
+
+.coach-dot {
+  animation: coach-breathe 1.6s ease-in-out infinite;
+}
