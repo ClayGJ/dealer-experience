@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { DriveQrCard } from "@/components/DriveQrCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import type {
   EasyDriveContent,
@@ -14,6 +15,15 @@ type CustomerRow = {
   name: string;
   stage: string;
   interests: string[];
+  driveStartUrl?: string;
+};
+
+type AppointmentRow = {
+  id: string;
+  type: string;
+  startsAt: string;
+  vehicleInterest?: string;
+  status: string;
 };
 
 const PHASE_LABEL: Record<string, string> = {
@@ -47,6 +57,8 @@ export default function ProfilesPage() {
   const [demoSessionId, setDemoSessionId] = useState<string | null>(null);
   const [demoStep, setDemoStep] = useState(0);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
+  const [signupQrOpen, setSignupQrOpen] = useState(false);
 
   const loadCustomers = useCallback(async () => {
     const res = await fetch("/api/context");
@@ -55,6 +67,13 @@ export default function ProfilesPage() {
     const rows = (data.customers ?? []) as CustomerRow[];
     setCustomers(rows);
     setSelectedCustomerId((prev) => prev ?? rows[0]?.id ?? null);
+  }, []);
+
+  const loadCustomerDetail = useCallback(async (customerId: string) => {
+    const res = await fetch(`/api/context?customerId=${encodeURIComponent(customerId)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    setAppointments((data.appointments ?? []) as AppointmentRow[]);
   }, []);
 
   const loadSessions = useCallback(async () => {
@@ -77,6 +96,10 @@ export default function ProfilesPage() {
     void loadSessions();
     void loadContent();
   }, [loadCustomers, loadSessions, loadContent]);
+
+  useEffect(() => {
+    if (selectedCustomerId) void loadCustomerDetail(selectedCustomerId);
+  }, [selectedCustomerId, loadCustomerDetail]);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -105,6 +128,14 @@ export default function ProfilesPage() {
   }, [sessions, selectedSessionId, selectedCustomerId, activeSessions]);
 
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
+
+  const nextDriveAppt = useMemo(() => {
+    return (
+      appointments.find(
+        (a) => a.type === "test_drive" && a.status === "scheduled"
+      ) ?? null
+    );
+  }, [appointments]);
 
   async function saveContent(e: FormEvent) {
     e.preventDefault();
@@ -198,19 +229,38 @@ export default function ProfilesPage() {
               Profiles
             </h1>
             <p className="mt-2 max-w-xl text-kia-dark-gray">
-              Follow Easy Drive as it happens. Edit the profile script the voice
-              experience uses on the lot.
+              Follow Easy Drive as it happens. Show the start QR on a booked
+              profile — scan opens the drive on their phone.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={demoRunning}
-            onClick={() => void startDemoDrive()}
-            className="kia-btn kia-btn-secondary shrink-0"
-          >
-            {demoRunning ? "Demo running…" : "Simulate live drive"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSignupQrOpen((v) => !v)}
+              className="kia-btn kia-btn-secondary shrink-0"
+            >
+              {signupQrOpen ? "Hide signup QR" : "Signup QR"}
+            </button>
+            <button
+              type="button"
+              disabled={demoRunning}
+              onClick={() => void startDemoDrive()}
+              className="kia-btn kia-btn-secondary shrink-0"
+            >
+              {demoRunning ? "Demo running…" : "Simulate live drive"}
+            </button>
+          </div>
         </div>
+
+        {signupQrOpen && (
+          <div className="mt-6 max-w-xs">
+            <DriveQrCard
+              kind="signup"
+              title="Create profile"
+              hint="Customers scan this to book an Easy Drive and create their profile."
+            />
+          </div>
+        )}
 
         {message && <p className="mt-4 text-sm text-kia-dark-gray">{message}</p>}
         {error && <p className="mt-4 text-sm text-kia-live-red">{error}</p>}
@@ -299,13 +349,50 @@ export default function ProfilesPage() {
             </div>
 
             {!selectedSession ? (
-              <div className="mt-6 border border-dashed border-kia-light-gray px-5 py-10 text-sm text-kia-dark-gray">
-                No Easy Drive in progress for this profile.
-                <br />
-                Start one on the lot, or run <span className="font-medium">Simulate live drive</span>.
+              <div className="mt-6 space-y-6">
+                {selectedCustomer && (
+                  <DriveQrCard
+                    customerId={selectedCustomer.id}
+                    title="Start Easy Drive"
+                    hint="Hand this QR to the customer — scanning opens their booked Easy Drive."
+                  />
+                )}
+                {nextDriveAppt && (
+                  <div className="border border-kia-light-gray px-4 py-3 text-sm">
+                    <p className="text-xs uppercase tracking-wide text-kia-medium-gray">
+                      Booked test drive
+                    </p>
+                    <p className="mt-1 font-medium text-kia-midnight">
+                      {nextDriveAppt.vehicleInterest ?? "EV6"} ·{" "}
+                      {new Date(nextDriveAppt.startsAt).toLocaleString([], {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                    <p className="mt-1 capitalize text-kia-dark-gray">
+                      {nextDriveAppt.status.replaceAll("_", " ")}
+                    </p>
+                  </div>
+                )}
+                <div className="border border-dashed border-kia-light-gray px-5 py-8 text-sm text-kia-dark-gray">
+                  No Easy Drive in progress yet. Scan the QR to start, or run{" "}
+                  <span className="font-medium">Simulate live drive</span>.
+                </div>
               </div>
             ) : (
               <div className="mt-6">
+                {selectedCustomer && (
+                  <div className="mb-6 max-w-xs">
+                    <DriveQrCard
+                      customerId={selectedCustomer.id}
+                      title="Start / resume QR"
+                      hint="Customer can re-scan if they need to reopen Easy Drive."
+                    />
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <span
                     className={`inline-flex items-center gap-1.5 font-semibold ${

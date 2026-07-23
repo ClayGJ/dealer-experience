@@ -31,6 +31,8 @@ export async function GET(request: Request) {
       getAppointmentsForCustomer(customer.id),
     ]);
 
+    const { easyDriveStartUrl } = await import("@/lib/easy-drive/urls");
+
     return NextResponse.json({
       dealership,
       customers: customers.map((c) => ({
@@ -38,12 +40,14 @@ export async function GET(request: Request) {
         name: `${c.firstName} ${c.lastName}`,
         stage: c.stage,
         interests: c.interests,
+        driveStartUrl: easyDriveStartUrl(c.id),
       })),
       customer,
       cdp,
       deals,
-      activities: activities.slice(0, 6),
+      activities: activities.slice(0, 8),
       appointments,
+      driveStartUrl: easyDriveStartUrl(customer.id),
       source: "neon",
     });
   } catch (error) {

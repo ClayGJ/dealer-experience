@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import easyDriveLogo from "@/assets/brand/easy-drive-logo.png";
 
 type KiaLogoProps = {
   className?: string;
@@ -9,31 +11,28 @@ type KiaLogoProps = {
 };
 
 /**
- * Kia 2021 wordmark (symmetry · rhythm · rising).
- * Use only in midnight or polar — Live Red is reserved for point accents.
+ * Same brand mark import pattern as Easy Drive web (`next/image` + PNG + filter).
+ * Midnight = black on Polar. Polar = white on Midnight.
  */
 export function KiaLogo({
   className = "",
   variant = "midnight",
   href = "/",
-  withWordmark = true,
+  withWordmark = false,
 }: KiaLogoProps) {
-  const fill = variant === "polar" ? "#FFFFFF" : "#05141F";
-
   const mark = (
-    <svg
-      viewBox="0 0 96 32"
-      fill={fill}
-      xmlns="http://www.w3.org/2000/svg"
-      className="h-7 w-auto"
-      aria-hidden
-    >
-      {/* Continuous-stroke Kia wordmark approximation */}
-      <path d="M1.5 3.2h8.4L19.2 16 9.9 28.8H1.5l9.3-12.8L1.5 3.2Z" />
-      <path d="M23.2 3.2h9.4c6.5 0 10.7 3.5 10.7 9.1 0 4.1-2.1 7.1-5.7 8.5l6.7 8H35.1l-5.8-7.8h-.9v7.8h-8.8V3.2Zm8.8 13.1h.8c2.4 0 3.8-1.2 3.8-3.1 0-1.9-1.4-3-3.8-3h-.8v6.1Z" />
-      <path d="M54.6 3.2h8.8v25.6h-8.8V3.2Z" />
-      <path d="M74.8 3.2h8.4L92.5 16l-9.3 12.8h-8.4L83.9 16 74.8 3.2Z" />
-    </svg>
+    <Image
+      src={easyDriveLogo}
+      alt="Kia Easy Drive"
+      width={120}
+      height={22}
+      priority
+      className="h-5 w-auto object-contain sm:h-[22px]"
+      style={{
+        filter:
+          variant === "polar" ? "brightness(0) invert(1)" : "brightness(0)",
+      }}
+    />
   );
 
   const content = (
@@ -54,15 +53,15 @@ export function KiaLogo({
   );
 
   if (href == null) {
-    return (
-      <span className="inline-flex" aria-label="Kia">
-        {content}
-      </span>
-    );
+    return <span className="inline-flex items-center">{content}</span>;
   }
 
   return (
-    <Link href={href} className="inline-flex items-center" aria-label="Kia Dealer Experience home">
+    <Link
+      href={href}
+      className="inline-flex items-center"
+      aria-label="Kia Easy Drive — Dealer Experience home"
+    >
       {content}
     </Link>
   );

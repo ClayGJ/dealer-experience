@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DriveQrCard } from "@/components/DriveQrCard";
 import { SiteHeader } from "@/components/SiteHeader";
 
 type SignupRequest = {
@@ -40,6 +41,9 @@ export default function RequestsPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [approvedCustomerId, setApprovedCustomerId] = useState<string | null>(
+    null
+  );
 
   const load = useCallback(async () => {
     const qs = filter === "pending" ? "?status=pending" : "";
@@ -78,9 +82,12 @@ export default function RequestsPage() {
       if (!res.ok) throw new Error(data.error || "Update failed");
       setMessage(
         action === "approve"
-          ? `Approved ${data.request.firstName} — profile ready for Easy Drive.`
+          ? `Approved ${data.request.firstName} — scan QR on Profiles or below to start.`
           : "Request declined."
       );
+      if (action === "approve" && data.request?.customerId) {
+        setApprovedCustomerId(data.request.customerId);
+      }
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed");
@@ -132,6 +139,22 @@ export default function RequestsPage() {
 
         {message && <p className="mt-4 text-sm text-kia-dark-gray">{message}</p>}
         {error && <p className="mt-4 text-sm text-kia-live-red">{error}</p>}
+
+        {approvedCustomerId && (
+          <div className="mt-6 max-w-xs">
+            <DriveQrCard
+              customerId={approvedCustomerId}
+              title="Start Easy Drive"
+              hint="Show this QR to the customer — scanning opens their Easy Drive."
+            />
+            <Link
+              href="/profiles"
+              className="mt-3 inline-block text-sm text-kia-dark-gray hover:text-kia-midnight"
+            >
+              Open on Profiles →
+            </Link>
+          </div>
+        )}
 
         <ul className="mt-8 divide-y divide-kia-light-gray border-y border-kia-light-gray">
           {requests.length === 0 && (
