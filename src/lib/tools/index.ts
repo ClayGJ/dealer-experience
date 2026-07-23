@@ -5,9 +5,9 @@ import {
   getCdp,
   getCustomer,
   getDealForCustomer,
+  getDealership,
   logCrmActivity,
   searchInventory,
-  DEALERSHIP,
 } from "@/lib/backbone/store";
 import { getTeachingLesson, listTeachingMoments } from "@/lib/knowledge/teaching";
 import { getVehicleKnowledge, type VehicleTopic } from "@/lib/knowledge/vehicles";
@@ -235,15 +235,16 @@ export async function executeTool(
 ): Promise<{ result: unknown; summary: string }> {
   switch (name) {
     case "get_customer_profile": {
-      const customer = getCustomer(str(args.customerId));
+      const customer = await getCustomer(str(args.customerId));
       if (!customer) return { result: { error: "Customer not found" }, summary: "Customer not found" };
+      const dealership = await getDealership();
       return {
-        result: { dealership: DEALERSHIP, customer },
+        result: { dealership, customer },
         summary: `${customer.firstName} ${customer.lastName} · ${customer.stage}`,
       };
     }
     case "get_cdp_profile": {
-      const cdp = getCdp(str(args.customerId));
+      const cdp = await getCdp(str(args.customerId));
       if (!cdp) return { result: { error: "CDP profile not found" }, summary: "CDP miss" };
       return {
         result: cdp,
@@ -251,7 +252,7 @@ export async function executeTool(
       };
     }
     case "search_inventory": {
-      const rows = searchInventory({
+      const rows = await searchInventory({
         model: str(args.model) || undefined,
         status: args.status as "in_stock" | "in_transit" | "demo" | "sold" | undefined,
         maxPrice: num(args.maxPrice),
@@ -262,7 +263,7 @@ export async function executeTool(
       };
     }
     case "get_deal_status": {
-      const rows = getDealForCustomer(str(args.customerId));
+      const rows = await getDealForCustomer(str(args.customerId));
       return {
         result: { deals: rows },
         summary: rows.length ? `${rows.length} deal(s)` : "No open deals",
@@ -270,9 +271,13 @@ export async function executeTool(
     }
     case "get_crm_timeline": {
       const customerId = str(args.customerId);
+      const [activities, appointments] = await Promise.all([
+        getActivitiesForCustomer(customerId),
+        getAppointmentsForCustomer(customerId),
+      ]);
       const timeline = {
-        activities: getActivitiesForCustomer(customerId).slice(0, 8),
-        appointments: getAppointmentsForCustomer(customerId),
+        activities: activities.slice(0, 8),
+        appointments,
       };
       return {
         result: timeline,
@@ -280,7 +285,7 @@ export async function executeTool(
       };
     }
     case "log_crm_note": {
-      const activity = logCrmActivity({
+      const activity = await logCrmActivity({
         customerId: str(args.customerId),
         type: args.type as "note",
         subject: str(args.subject),
@@ -290,7 +295,7 @@ export async function executeTool(
       return { result: activity, summary: `Logged: ${activity.subject}` };
     }
     case "schedule_appointment": {
-      const appointment = createAppointment({
+      const appointment = await createAppointment({
         customerId: str(args.customerId),
         type: args.type as "follow_up",
         startsAt: str(args.startsAt),
@@ -323,8 +328,9 @@ export async function executeTool(
       return { result: { moments }, summary: `${moments.length} teaching moments` };
     }
     case "draft_engagement_message": {
-      const customer = getCustomer(str(args.customerId));
+      const customer = await getCustomer(str(args.customerId));
       if (!customer) return { result: { error: "Customer not found" }, summary: "Customer not found" };
+      const dealership = await getDealership();
       const channel = str(args.channel, "sms");
       const goal = str(args.goal, "follow_up");
       const focus = str(args.focus);
@@ -332,16 +338,16 @@ export async function executeTool(
       const drafts: Record<string, string> = {
         follow_up:
           channel === "sms"
-            ? `Hi ${customer.firstName} — Jordan at ${DEALERSHIP.name}. Great meeting you around the ${interest}. Want me to hold a weekend slot to go deeper on ${focus || "what mattered most"}?`
-            : `Hi ${customer.firstName},\n\nThanks for spending time with us on the ${interest}. I put together a few next-step options around ${focus || "your priorities"} and can walk you through them whenever works.\n\n— Jordan, ${DEALERSHIP.name}`,
+            ? `Hi ${customer.firstName} — Jordan at ${dealership.name}. Great meeting you around the ${interest}. Want me to hold a weekend slot to go deeper on ${focus || "what mattered most"}?`
+            : `Hi ${customer.firstName},\n\nThanks for spending time with us on the ${interest}. I put together a few next-step options around ${focus || "your priorities"} and can walk you through them whenever works.\n\n— Jordan, ${dealership.name}`,
         reengage:
           channel === "sms"
             ? `Hey ${customer.firstName}, still thinking about the ${interest}? Happy to answer one question over text — or grab 15 min this week.`
             : `Hi ${customer.firstName},\n\nChecking back in on the ${interest}. If helpful, I can send a side-by-side on ${customer.competitors[0] ?? "what you've been comparing"} vs Kia.\n\n— Jordan`,
         appointment_confirm:
           channel === "sms"
-            ? `${customer.firstName}, you're set at ${DEALERSHIP.name}. Reply if you need to move anything — we'll have the ${interest} ready.`
-            : `Hi ${customer.firstName},\n\nConfirming your visit at ${DEALERSHIP.name}. We'll have the ${interest} ready and a clear agenda so we respect your time.\n\n— Jordan`,
+            ? `${customer.firstName}, you're set at ${dealership.name}. Reply if you need to move anything — we'll have the ${interest} ready.`
+            : `Hi ${customer.firstName},\n\nConfirming your visit at ${dealership.name}. We'll have the ${interest} ready and a clear agenda so we respect your time.\n\n— Jordan`,
         objection_handle:
           channel === "sms"
             ? `Totally fair question on ${focus || "that"}. Want the short version by text, or a quick call so it doesn't feel like a brochure?`
@@ -349,7 +355,7 @@ export async function executeTool(
         close_assist:
           channel === "sms"
             ? `${customer.firstName} — if helpful I can send lease/finance options for the ${interest} so you can decide with numbers in hand.`
-            : `Hi ${customer.firstName},\n\nWhen you're ready, I can send clean payment scenarios for the ${interest} (including ${focus || "the structure you preferred"}) so you can decide with clarity.\n\n— Jordan, ${DEALERSHIP.name}`,
+            : `Hi ${customer.firstName},\n\nWhen you're ready, I can send clean payment scenarios for the ${interest} (including ${focus || "the structure you preferred"}) so you can decide with clarity.\n\n— Jordan, ${dealership.name}`,
       };
       const message = drafts[goal] ?? drafts.follow_up;
       return {

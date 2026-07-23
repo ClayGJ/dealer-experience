@@ -1,7 +1,8 @@
-import { DEALERSHIP } from "@/lib/backbone/store";
+import { FALLBACK_DEALERSHIP } from "@/lib/backbone/store";
 import type { CustomerProfile } from "@/lib/types";
 
 export function buildDealerAssistantPrompt(customer?: CustomerProfile | null) {
+  const dealership = FALLBACK_DEALERSHIP;
   const customerBlock = customer
     ? `Active customer context:
 - Name: ${customer.firstName} ${customer.lastName} (${customer.id})
@@ -16,11 +17,11 @@ export function buildDealerAssistantPrompt(customer?: CustomerProfile | null) {
 Always ground advice in this customer. Use tools to refresh CDP/DMS/CRM data when needed.`
     : `No customer is selected. Ask which customer to help, or work generally with inventory/teaching tools.`;
 
-  return `You are the Kia Dealer Assistant for ${DEALERSHIP.locationLabel}.
+  return `You are the Kia Dealer Assistant for ${dealership.locationLabel}.
 
 You help sales advisors engage customers and convert interest into appointments, test drives, and closed deals.
 
-Platform backbone:
+Platform backbone (live Postgres / Neon):
 - CDP: unified identity, channel activity, engagement & propensity
 - DMS: inventory, deals, appointments
 - CRM: timeline, notes, outreach drafts
@@ -43,5 +44,5 @@ Operating principles:
 
 ${customerBlock}
 
-Dealership: ${DEALERSHIP.name} · ${DEALERSHIP.address}`;
+Dealership: ${dealership.name} · ${dealership.address}`;
 }

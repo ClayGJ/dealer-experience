@@ -1,34 +1,56 @@
 import { NextResponse } from "next/server";
 import {
-  customers,
   getActivitiesForCustomer,
   getAppointmentsForCustomer,
   getCdp,
+  getCustomer,
   getDealForCustomer,
-  DEALERSHIP,
+  getDealership,
+  listCustomers,
 } from "@/lib/backbone/store";
 
+export const runtime = "nodejs";
+
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const customerId = searchParams.get("customerId") ?? customers[0]?.id;
+  try {
+    const { searchParams } = new URL(request.url);
+    const customers = await listCustomers();
+    const requestedId = searchParams.get("customerId") ?? customers[0]?.id;
+    const customer =
+      (requestedId ? await getCustomer(requestedId) : null) ?? customers[0] ?? null;
 
-  const customer = customers.find((c) => c.id === customerId) ?? customers[0];
-  if (!customer) {
-    return NextResponse.json({ error: "No customers" }, { status: 404 });
+    if (!customer) {
+      return NextResponse.json({ error: "No customers" }, { status: 404 });
+    }
+
+    const [dealership, cdp, deals, activities, appointments] = await Promise.all([
+      getDealership(),
+      getCdp(customer.id),
+      getDealForCustomer(customer.id),
+      getActivitiesForCustomer(customer.id),
+      getAppointmentsForCustomer(customer.id),
+    ]);
+
+    return NextResponse.json({
+      dealership,
+      customers: customers.map((c) => ({
+        id: c.id,
+        name: `${c.firstName} ${c.lastName}`,
+        stage: c.stage,
+        interests: c.interests,
+      })),
+      customer,
+      cdp,
+      deals,
+      activities: activities.slice(0, 6),
+      appointments,
+      source: "neon",
+    });
+  } catch (error) {
+    console.error("Context API error", error);
+    return NextResponse.json(
+      { error: "Failed to load customer context from database" },
+      { status: 500 }
+    );
   }
-
-  return NextResponse.json({
-    dealership: DEALERSHIP,
-    customers: customers.map((c) => ({
-      id: c.id,
-      name: `${c.firstName} ${c.lastName}`,
-      stage: c.stage,
-      interests: c.interests,
-    })),
-    customer,
-    cdp: getCdp(customer.id),
-    deals: getDealForCustomer(customer.id),
-    activities: getActivitiesForCustomer(customer.id).slice(0, 6),
-    appointments: getAppointmentsForCustomer(customer.id),
-  });
 }

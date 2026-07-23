@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as ChatBody;
     const messages = body.messages ?? [];
     const customerId = body.customerId;
-    const customer = customerId ? getCustomer(customerId) : null;
+    const customer = customerId ? await getCustomer(customerId) : null;
 
     if (!messages.length || messages[messages.length - 1]?.role !== "user") {
       return NextResponse.json(

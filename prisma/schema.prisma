@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Dealership {
+  id            String @id @default("default")
+  name          String
+  locationLabel String
+  address       String
+  brand         String @default("Kia")
+}
+
+model Customer {
+  id               String   @id
+  firstName        String
+  lastName         String
+  email            String
+  phone            String
+  preferredContact String
+  stage            String
+  interests        String[]
+  competitors      String[]
+  signals          String[]
+  notes            String[]
+  lastTouchAt      DateTime
+  assignedAdvisor  String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cdp          CdpProfile?
+  deals        Deal[]
+  activities   CrmActivity[]
+  appointments Appointment[]
+}
+
+model CdpProfile {
+  customerId       String   @id
+  anonymousIds     String[]
+  channels         Json
+  traits           Json
+  propensityToBuy  Float
+  engagementScore  Int
+  updatedAt        DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model InventoryVehicle {
+  stockNumber   String   @id
+  vin           String   @unique
+  year          Int
+  model         String
+  trim          String
+  exteriorColor String
+  interiorColor String
+  msrp          Float
+  dealerPrice   Float
+  status        String
+  daysOnLot     Int
+  features      String[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  deals Deal[]
+}
+
+model Deal {
+  dealId                  String   @id
+  customerId              String
+  stockNumber             String
+  status                  String
+  structure               String
+  monthlyPaymentEstimate  Float?
+  tradeIn                 Json?
+  nextAction              String
+  updatedAt               DateTime @updatedAt
+  createdAt               DateTime @default(now())
+
+  customer  Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  inventory InventoryVehicle @relation(fields: [stockNumber], references: [stockNumber])
+}
+
+model CrmActivity {
+  id         String   @id @default(cuid())
+  customerId String
+  type       String
+  subject    String
+  body       String
+  createdBy  String
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt])
+}
+
+model Appointment {
+  id              String   @id @default(cuid())
+  customerId      String
+  type            String
+  startsAt        DateTime
+  vehicleInterest String?
+  status          String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, startsAt])
+}
+
+/// Web signup → dealer approval → Easy Drive appointment.
+model TestDriveRequest {
+  id                String    @id @default(cuid())
+  /// Public token for customer status polling (not the DB id).
+  token             String    @unique
+  firstName         String
+  lastName          String
+  email             String
+  phone             String
+  preferredContact  String    @default("sms")
+  vehicleInterest   String    @default("EV6")
+  preferredStartsAt DateTime?
+  notes             String?
+  /// pending | approved | declined
+  status            String    @default("pending")
+  customerId        String?
+  appointmentId     String?
+  reviewedAt        DateTime?
+  reviewedBy        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+/// Live / recent Easy Drive voice session (privacy-safe milestones only).
+model EasyDriveSession {
+  id           String   @id
+  dealerId     String   @default("default")
+  customerId   String?
+  guestName    String?
+  vehicle      String   @default("EV6")
+  status       String   @default("active")
+  phase        String   @default("idle")
+  driveMode    String?
+  discovery    Json?
+  /// Dealer-facing session summary (milestones / signals, not verbatim transcript)
+  summary      String?
+  /// Pending dealer control commands for the voice client to poll
+  pendingControls Json @default("[]")
+  startedAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  endedAt      DateTime?
+
+  feed EasyDriveFeedEntry[]
+
+  @@index([status, updatedAt])
+  @@index([customerId])
+  @@index([dealerId, status])
+}
+
+model EasyDriveFeedEntry {
+  id        String   @id @default(cuid())
+  sessionId String
+  kind      String
+  label     String
+  key       String
+  at        DateTime @default(now())
+
+  session EasyDriveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, at])
+  @@unique([sessionId, key])
+}
+
+/// Dealer-editable Easy Drive script content (profile / intro first).
+model EasyDriveContentConfig {
+  id        String   @id @default("default")
+  /// { profile: { welcomeLine, discoveryEv6Prompt, discoveryOtherPrompt, dealershipLabel }, vehicle }
+  content   Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+/// OEM vehicle showroom entry scraped from kia.com (content + 360 spins).
+model VehicleLibraryItem {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  year            Int
+  seriesId        String
+  sourceUrl       String
+  buildUrl        String?
+  startingMsrp    Float?
+  tagline         String?
+  heroImageUrl    String?
+  highlights      String[]
+  /// Marketing sections from the model page
+  content         Json
+  /// Exterior color spins: [{ name, hex, code, frameCount, frameUrls, profileUrl, swatchUrl }]
+  spinColors      Json
+  defaultColorHex String?
+  /// Trim summaries for dealer talking points
+  trims           Json
+  scrapedAt       DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([seriesId, year])
+  @@index([name])
+}

@@ -33,17 +33,33 @@ OPENAI_MODEL=gpt-4o-mini   # optional
 
 - `/` — brand landing
 - `/assistant` — dealer assistant workspace (customer context + chat + CRM timeline)
+- `/library` — import Kia.com vehicles + 360° showroom
+- `/library/[slug]` — dealer floor showroom (drag-to-spin)
 - `POST /api/chat` — assistant + tools
 - `GET /api/context` — CDP/DMS/CRM snapshot for the selected customer
+- `GET|POST /api/library` — list / import vehicle library entries
 
-## Try asking
+## Vehicle library (360°)
 
-- “Build a conversion plan for this customer after Easy Drive.”
-- “Teach me the highway ADAS moment for EV6.”
-- “What EV6 inventory should I put them in?”
-- “Draft an SMS to re-engage on lease options.”
+Paste a Kia model URL (e.g. `https://www.kia.com/us/en/telluride`) on `/library` to scrape MEP content + BNP exterior spins and save to Neon. Showroom view supports color swatches and drag-to-rotate (36 frames).
 
-## Architecture
+```bash
+npx tsx scripts/import-telluride.ts
+```
+
+## Database (Neon)
+
+CDP / DMS / CRM data lives in Neon Postgres via Prisma.
+
+```bash
+# Apply schema
+npm run db:push
+
+# Seed South Dade Kia demo data
+npx tsx prisma/seed.ts
+```
+
+Set `DATABASE_URL` (and optional unpooled URL) in `.env.local`.
 
 ```
 src/
